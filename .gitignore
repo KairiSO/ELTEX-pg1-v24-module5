@@ -1,0 +1,14 @@
+*.o
+
+*.mod
+*.ko
+*.mod.c
+*.mod.o
+*.mod.mod.c
+*.mod.mod.o
+*.cmd
+*.txt
+*.symvers
+*.order
+*.der
+*.priv
