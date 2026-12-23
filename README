@@ -16,3 +16,15 @@ task2:
     https://habr.com/ru/companies/ruvds/articles/681880/
     
     так же как и с предыдущим заданием присутствует подпись для обхода ошибки "Key was rejected by service" Из-за Secure Boot
+
+    проверки:
+        1. листмод с захватом модуля через lsmod | grep proc_mod
+        2. отображение разрешений 
+            ls -l /proc/my_proc
+        3. проверка сообщения
+            echo "Hello from proc_mod" > /proc/my_proc
+            cat /proc/my_proc
+        4. удаление модуля через rmmod
+            sudo rmmod proc_mod
+            ls -l /proc/my_proc
+            sudo dmesg | tail -20
