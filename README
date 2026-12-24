@@ -28,3 +28,47 @@ task2:
             sudo rmmod proc_mod
             ls -l /proc/my_proc
             sudo dmesg | tail -20
+
+task3:
+    модуль kbleds объединяет исходник kbleds.c (мигание LED клавиатуры через
+    ioctl KDSETLED на активной консоли) и sysfs.c (управление через /sys).
+    Создаётся файл /sys/kernel/kbleds/mask. Значение, записанное в mask:
+        0 - мигание выключено, LED возвращаются в обычный режим;
+        1 - мигает CapsLock;
+        2 - мигает NumLock;
+        3 - мигают оба (CapsLock и NumLock).
+    Таймер переведён на актуальное API ядра 7.0 (timer_setup,
+    timer_delete_sync).
+
+    отличия от исходников в коде:
+        - объединены kbleds.c и sysfs.c в один модуль kbleds.c;
+        - добавлено управление через sysfs (/sys/kernel/kbleds/mask):
+          в исходном kbleds.c мигание стартовало сразу при insmod и
+          останавливалось только через rmmod, теперь всё контролится через запись в mask;
+        - маска: в исходнике только test = 3 (Num+Caps) и 0xFF, теперь
+          можно записать любое значение в mask от 1 до 3 (или нолик для отключения)
+        - таймер: вместо add_timer/del_timer используется mod_timer и
+          timer_delete_sync (корректная перевзводка и ожидание обработчика);
+        - разбор значения: sscanf("%du") заменён на kstrtouint с проверкой
+          ошибки и диапазона (0..3);
+        - добавлены проверки ошибок kobject_create_and_add/sysfs_create_file
+          и защита от NULL в kbleds_setled;
+
+    сборка и подпись (крч чтобы каждый раз не подписывать отдельно сделал макет sign в makefile):
+        cd task3
+        make
+        make sign
+        sudo insmod kbleds.ko
+
+    загрузка и проверка:
+        sudo insmod kbleds.ko
+        ls -l /sys/kernel/kbleds/
+        echo 1 | sudo tee /sys/kernel/kbleds/mask   # мигает CapsLock
+        echo 2 | sudo tee /sys/kernel/kbleds/mask   # мигает NumLock
+        echo 3 | sudo tee /sys/kernel/kbleds/mask   # мигают оба
+        echo 0 | sudo tee /sys/kernel/kbleds/mask   # остановить
+        cat /sys/kernel/kbleds/mask
+
+    выгрузка:
+        sudo rmmod kbleds
+        sudo dmesg | tail -20
