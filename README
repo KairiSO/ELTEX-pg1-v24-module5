@@ -72,3 +72,44 @@ task3:
     выгрузка:
         sudo rmmod kbleds
         sudo dmesg | tail -20
+
+task4:
+    модуль chardev (исходник chardev.c из LKMPG) адаптирован под версию ядра
+    и дополнен обменом с userspace в обе стороны.
+
+    отличия от исходников в коде:
+        - class_create() вызывается с одним аргументом (DEVICE_NAME): начиная
+          с Linux 6.4 сигнатура изменилась, параметр THIS_MODULE убран;
+        - добавлены проверки ошибок class_create()/device_create() с откатом
+          регистрации при неудаче;
+        - добавлена поддержка записи (write): в исходнике device_write()
+          всегда возвращал -EINVAL, теперь текст из userspace
+          (echo "..." | sudo tee /dev/chardev) заменяет сообщение, которое
+          возвращает read; хвостовой перевод строки отбрасывается, длина
+          ограничена BUF_LEN - 1 = 79 байт (лишнее обрезается), данные
+          копируются через copy_from_user();
+        - read переписан на copy_to_user() с проверкой ошибки (-EFAULT);
+        - write возвращает полную длину len, чтобы tee не ругался "failed to write whole buffer"
+          при обрезке длинного текста;
+        - до первой записи read возвращает "Hello from chardev!";
+        - примитивный подсчёт занятого объёма памяти: функция
+          chardev_used_memory() возвращает strlen(msg) + 1 (сколько байт
+          буфера занимает текущее сообщение с нулевым байтом), после каждой
+          записи значение печатается в dmesg:
+          "chardev: used memory: N of 80 bytes";
+
+    сборка и подпись:
+        cd task4
+        make
+        make sign
+
+    загрузка и проверка:
+        sudo insmod chardev.ko
+        ls -l /dev/chardev
+        sudo cat /dev/chardev
+        echo "Hello from userspace" | sudo tee /dev/chardev
+        sudo cat /dev/chardev                  # "Hello from userspace"
+        sudo dmesg | tail -5                   # "used memory: N of 80 bytes"
+
+    выгрузка:
+        sudo rmmod chardev
