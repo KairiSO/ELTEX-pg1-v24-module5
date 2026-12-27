@@ -113,3 +113,55 @@ task4:
 
     выгрузка:
         sudo rmmod chardev
+
+task5:
+    модуль netlink (netlink.c) на основе примера
+    https://stackoverflow.com/a/27782733 (K_K), адаптирован под ядро
+    7.0.0-56-generic и дополнен набором команд для обмена с userspace.
+    В userspace используется утилита netlink_user (user.c), которая
+    отправляет команду ядру и печатает ответ. Модуль частично был реализован
+    с поддержкой ИИ для экономии времени и повышения эффективности. В основном
+    использовалась для сбора инфы и понимания реализации уже готовой структуры.
+    Для сбора использовался Qwen и Kimi. Для рефакторинга кода и проработки
+    готовой структуры использовались агенты Kodacode KODA-PRO.
+
+    отличия от исходников в коде:
+        - исправлена длина сообщения (nlmsg_len = NLMSG_LENGTH(strlen(payload))
+          вместо NLMSG_SPACE(MAX_PAYLOAD)), ответ формируется с точной длиной
+          и проверкой nlmsg_put;
+        - добавлена обработка ошибок: nlmsg_new, nlmsg_put, nlmsg_unicast
+        - добавлен разбор команд из payload:
+            ping            -> "pong"
+            echo <text>     -> возвращает <text> обратно
+            set <text>      -> сохраняет <text> в буфере модуля (stored_msg,
+                               до 256 байт) и отвечает "stored: <text>"
+            get             -> возвращает сохранённое сообщение
+            stats           -> "requests=N rx_bytes=N tx_bytes=N"
+            reset           -> сбрасывает статистику
+            иначе           -> "unknown command: <cmd>"
+        - добавлена статистика запросов и байт (stat_requests, stat_rx_bytes,
+          stat_tx_bytes);
+        - доступ к общему состоянию защищён мьютексом nl_lock;
+        - до первой записи set хранит "Hello from kernel";
+        - в userspace-утилите команда собирается из аргументов командной
+          строки, добавлены проверки ошибок socket/bind/sendmsg/recvmsg;
+
+    сборка и подпись:
+        cd task5
+        make
+        make sign
+        make user
+
+    загрузка и проверка:
+        sudo insmod netlink.ko
+        sudo dmesg | tail -5
+        ./netlink_user                          # pong
+        ./netlink_user echo hello               # hello
+        ./netlink_user set "my message"         # stored: my message
+        ./netlink_user get                      # my message
+        ./netlink_user stats                    # requests=... rx_bytes=... tx_bytes=...
+        ./netlink_user reset                    # stats reset
+        sudo dmesg | tail -20
+
+    выгрузка:
+        sudo rmmod netlink
