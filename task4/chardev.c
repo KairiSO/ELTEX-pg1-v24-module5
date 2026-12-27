@@ -10,8 +10,6 @@
 #define DEVICE_NAME "chardev" /* Dev name as it appears in /proc/devices */
 #define BUF_LEN 80            /* Max length of the message */
 
-module_init(chardev_init);
-module_exit(chardev_exit);
 MODULE_LICENSE("GPL");
 MODULE_AUTHOR("KairiSO");
 MODULE_DESCRIPTION("Character device exchanging data with userspace");
@@ -123,3 +121,6 @@ static void __exit chardev_exit(void)
     class_destroy(cls);
     unregister_chrdev(major, DEVICE_NAME);
 }
+
+module_init(chardev_init);
+module_exit(chardev_exit);
